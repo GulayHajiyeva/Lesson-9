@@ -86,11 +86,12 @@ public class LibraryService {
 
         if (topAuthor == null) return Optional.empty();
 
-
         return books.stream()
-                .filter(b -> b.getAuthor().equals(topAuthor) && b.isAvailable())
+                .filter(b -> b.getAuthor().equals(topAuthor))
+                .filter(Book::isAvailable)
                 .max(Comparator.comparing(Book::getRating));
     }
+
 
 
     public void uniqueAuthorsRead() {
@@ -103,12 +104,29 @@ public class LibraryService {
 
 
     public Optional<User> findTopReaderOfMonth(int month, int year) {
-        return users.stream()
-                .max(Comparator.comparingLong(u ->
-                        u.getBorrowHistory().stream()
-                                .filter(r -> r.getBorrowedDate().getMonthValue() == month
-                                        && r.getBorrowedDate().getYear() == year)
-                                .count()
-                ));
+
+        // Hər user üçün həmin ayda borrow sayını hesablayırıq
+        Map<User, Long> counts = new HashMap<>();
+
+        for (User u : users) {
+            long c = u.getBorrowHistory().stream()
+                    .filter(r -> r.getBorrowedDate().getMonthValue() == month &&
+                            r.getBorrowedDate().getYear() == year)
+                    .count();
+            if (c > 0) {
+                counts.put(u, c);
+            }
+        }
+
+        // heç kim borrow etməyibsə → empty
+        if (counts.isEmpty()) {
+            return Optional.empty();
+        }
+
+        // ən çox borrow edən user
+        return counts.entrySet().stream()
+                .max(Map.Entry.comparingByValue())
+                .map(Map.Entry::getKey);
     }
+
 }
